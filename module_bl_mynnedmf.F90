@@ -306,8 +306,8 @@ MODULE module_bl_mynnedmf
 ! Note that the following mixing-length constants are now specified in mym_length
 !     &cns=3.5, alp1=0.23, alp2=0.3, alp3=3.0, alp4=10.0, alp5=0.2
 
- real(kind_phys), parameter :: qkemin=1.e-5
- real(kind_phys), parameter :: tliq = 269. !all hydrometeors are liquid when T > tliq
+ real(kind_phys) :: qkemin=1.e-5
+ real(kind_phys) :: tliq = 269. !all hydrometeors are liquid when T > tliq
 
 ! Constants for cloud PDF (mym_condensation)
  real(kind_phys), parameter :: rr2=0.7071068, rrp=0.3989423
@@ -344,7 +344,7 @@ MODULE module_bl_mynnedmf
 
 !Option to switch flux-profile relationship for surface (from Puhales et al. 2020)
 !0: use original Dyer-Hicks, 1: use Cheng-Brustaert and Blended COARE
- integer, parameter :: bl_mynn_stfunc = 1
+ integer :: bl_mynn_stfunc = 1
 
 !option to print out more stuff for debugging purposes
  logical, parameter :: debug_code = .false.
@@ -407,7 +407,7 @@ CONTAINS
              qc_bl1             , qi_bl1            , cldfra_bl1        , &
              !namelist configurations option
              bl_mynn_tkeadvect  , tke_budget        , bl_mynn_cloudpdf  , &
-             bl_mynn_mixlength  , icloud_bl         , closure           , &
+             bl_mynn_mixlength  , bl_mynn_version   , icloud_bl         , closure           , &
              bl_mynn_edmf       , bl_mynn_edmf_mom  , bl_mynn_edmf_tke  , &
              bl_mynn_mixscalars , bl_mynn_output    , bl_mynn_cloudmix  , &
              bl_mynn_mixqt      ,                                         &
@@ -431,6 +431,7 @@ CONTAINS
  integer, intent(in) :: tke_budget
  integer, intent(in) :: bl_mynn_cloudpdf
  integer, intent(in) :: bl_mynn_mixlength
+ integer, intent(in) :: bl_mynn_version
  integer, intent(in) :: bl_mynn_edmf
  logical, intent(in) :: bl_mynn_tkeadvect
  integer, intent(in) :: bl_mynn_edmf_mom
@@ -720,6 +721,7 @@ CONTAINS
             &el1, qke1, tsq1, qsq1, cov1,   &
             &Psig_bl, cldfra_bl1,           &
             &bl_mynn_mixlength,             &
+            &bl_mynn_version,               &
             &edmf_w1,edmf_a1,               &
             &edmf_w_dd1,edmf_a_dd1,         &
             &INITIALIZE_QKE,                &
@@ -907,6 +909,7 @@ CONTAINS
          &thl1,sqw1,sqv1,sqc1,sqi1,sqs1,              &
          &p1,ex1,tsq1,qsq1,cov1,                      &
          &sh1,el1,bl_mynn_cloudpdf,                   &
+         &bl_mynn_version,                            &
          &qc_bl1,qi_bl1,cldfra_bl1,                   &
          &pblh,hfx,                                   &
          &vt1, vq1, th1, sgm1,                        &
@@ -1025,6 +1028,7 @@ CONTAINS
             &tke_budget,                                 &
             &Psig_bl,Psig_shcu,                          &
             &cldfra_bl1,bl_mynn_mixlength,               &
+            &bl_mynn_version,                            &
             &edmf_w1,edmf_a1,                            &
             &edmf_w_dd1,edmf_a_dd1,                      &
             &TKEprod_dn,TKEprod_up,                      &
@@ -1276,6 +1280,7 @@ CONTAINS
        &            ust, rmol, el,                            &
        &            Qke, Tsq, Qsq, Cov, Psig_bl, cldfra_bl1,  &
        &            bl_mynn_mixlength,                        &
+       &            bl_mynn_version,                          &
        &            edmf_w1,edmf_a1,                          &
        &            edmf_w_dd1,edmf_a_dd1,                    &
        &            INITIALIZE_QKE,                           &
@@ -1285,6 +1290,7 @@ CONTAINS
 
     integer, intent(in)           :: kts,kte
     integer, intent(in)           :: bl_mynn_mixlength
+    integer, intent(in)           :: bl_mynn_version
     logical, intent(in)           :: INITIALIZE_QKE
 !    real(kind_phys), intent(in)   :: ust, rmol, pmz, phh, flt, flq
     real(kind_phys), intent(in)   :: rmol, Psig_bl, xland
@@ -1305,6 +1311,11 @@ CONTAINS
     real(kind_phys), dimension(kts:kte) :: pattern_spp_pbl1
     integer ::spp_pbl
 
+    IF ( bl_mynn_version == 1 ) THEN ! parameters for v3.9 WoFS (TAJ)
+      qkemin=1.e-12  ! [v4.7 default=1.e-5; reverted to 1.e-12 for v3.9 WoFS consistency — prevents artificial TKE floor in stable layers]
+      tliq = 240. !all hydrometeors are liquid when T > tliq  [v4.7 default=269; reverted to 240 (~v3.9 equivalent, below typical mixed-phase range) for WoFS consistency]
+      bl_mynn_stfunc = 0  ! [v4.7 default=1 (Cheng-Brustaert/COARE); reverted to 0 (Dyer-Hicks, original) for v3.9 WoFS consistency]
+    ENDIF
 !> - At first ql, vt and vq are set to zero.
     DO k = kts,kte
        ql(k) = zero
@@ -1365,6 +1376,7 @@ CONTAINS
             &            zi,theta,                &
             &            qkw,Psig_bl,cldfra_bl1,  &
             &            bl_mynn_mixlength,       &
+            &            bl_mynn_version,         &
             &            edmf_w1,edmf_a1,         &
             &            edmf_w_dd1,edmf_a_dd1    )
 !
@@ -1610,6 +1622,7 @@ CONTAINS
     &            pblh, theta, qkw,             &
     &            Psig_bl, cldfra_bl1,          &
     &            bl_mynn_mixlength,            &
+    &            bl_mynn_version,              &
     &            edmf_w1,edmf_a1,              &
     &            edmf_w_dd1,edmf_a_dd1         )
     
@@ -1623,6 +1636,7 @@ CONTAINS
 #endif
 
     integer, intent(in)   :: bl_mynn_mixlength
+    integer, intent(in)   :: bl_mynn_version
     real(kind_phys), dimension(kts:kte),   intent(in) :: dz
     real(kind_phys), dimension(kts:kte+1), intent(in) :: zw
     real(kind_phys), intent(in) :: rmol,flt,fltv,flq,Psig_bl,xland
@@ -1752,19 +1766,6 @@ CONTAINS
 
       CASE (1) !NONLOCAL (using BouLac) FORM OF MIXING LENGTH
 
-        !wt_u* are for hurricane tuning, meant to reduce diffusion in hurricanes
-        ugrid = sqrt(u1(kts)**2 + v1(kts)**2)
-        uonset= 20.
-        wt_u1 = one - 0.2*min(1.0, max(zero, ugrid - uonset)/50.0) !reduce to 0.8
-        wt_u2 = one - 0.4*min(1.0, max(zero, ugrid - uonset)/50.0) !reduce to 0.6
-        cns   = 3.5
-        alp1  = 0.23
-        alp2  = 0.3
-        alp3  = 2.5 * wt_u2 !taper off bouyancy enhancement in shear-driven pbls
-        alp4  = 5.0
-        alp5  = 0.3
-        alp6  = 50.
-
         ! Impose limits on the height integration for elt and the transition layer depth
         pblh2= max(pblh,300.) !minpblh)
         h1   = max(0.3*pblh2,300.)
@@ -1783,91 +1784,179 @@ CONTAINS
            thetaw(k)= theta(k)*abk + theta(k-1)*afk
         END DO
 
-        elt = 1.0e-5
-        vsc = 1.0e-5
+        IF (bl_mynn_version == 1) THEN
+          !------------------------------------------------------------
+          ! V3.9 legacy mixing length (BouLac) formulation
+          !------------------------------------------------------------
+          cns   = 2.3
+          alp1  = 0.23
+          alp2  = 0.65
+          alp3  = 3.0
+          alp4  = 20.0
+          alp5  = 0.4
+          alp6  = 50.
 
-        !   **  Strictly, zwk*h(i,j) -> ( zwk*h(i,j)+z0 )  **
-        k   = kts+1
-        zwk = zw(k)
-        DO WHILE (zwk .LE. pblh2+h1)
-           dzk = half*( dz(k)+dz(k-1) )
-           qdz = min(max( qkw(k)-qmin, 0.01 ), 30.0)*dzk
-           elt = elt +qdz*zwk
-           vsc = vsc +qdz
-           k   = k+1
-           zwk = zw(k)
-        END DO
+          elt = 1.0e-5
+          vsc = 1.0e-5
 
-        if ((xland-1.5).GE.zero) then !hurricane tuning, over water only
-           elt_max=350.+100.*min(one, max(zero, ugrid - 50.0)/25.0)
-        else
-           elt_max=400.
-        endif
-        elt = MIN( MAX( alp1*elt/vsc, 8.), elt_max)
-        !avoid use of buoyancy flux functions which are ill-defined at the surface
-        !vflx = ( vt(kts)+one )*flt + ( vq(kts)+tv0 )*flq
-        vflx= fltv
-        vsc = ( gtr*elt*MAX( vflx, 0.0 ) )**onethird
+          !   **  Strictly, zwk*h(i,j) -> ( zwk*h(i,j)+z0 )  **
+          k   = kts+1
+          zwk = zw(k)
+          DO WHILE (zwk .LE. pblh2+h1)
+             dzk = half*( dz(k)+dz(k-1) )
+             qdz = max( qkw(k)-qmin, 0.03 )*dzk
+             elt = elt +qdz*zwk
+             vsc = vsc +qdz
+             k   = k+1
+             zwk = zw(k)
+          END DO
 
-        !   **  Strictly, el(i,j,1) is not zero.  **
-        el(kts) = 0.0
-        zwk1    = zw(kts+1)         !full-sigma levels
+          elt = alp1*elt/vsc
+          vflx = ( vt(kts)+one )*flt + ( vq(kts)+tv0 )*flq
+          vsc = ( gtr*elt*MAX( vflx, 0.0 ) )**onethird
 
-        ! COMPUTE BouLac mixing length
-        CALL boulac_length(kts,kte,zw,dz,qtke,thetaw,elBLmin,elBLavg)
+          !   **  Strictly, el(i,j,1) is not zero.  **
+          el(kts) = 0.0
+          zwk1    = zw(kts+1)         !full-sigma levels
 
-        DO k = kts+1,kte
-           zwk    = zw(k)          !full-sigma levels
-           qkw_mf = max(edmf_a1(k-1)*edmf_w1(k-1),                &
-                  & abs(edmf_a_dd1(k-1)*edmf_w_dd1(k-1)))
+          ! COMPUTE BouLac mixing length
+          CALL boulac_length(kts,kte,zw,dz,qtke,thetaw,elBLmin,elBLavg)
 
-           !   **  Length scale limited by the buoyancy effect  **
-           IF ( dtv(k) .GT. 0.0 ) THEN
-              bv     = max( sqrt( gtr*dtv(k) ), 0.001)
-              elb_mf = alp6*qkw_mf/bv
-              elb_mf = elb_mf / (1. + (elb_mf/100.))
-              elb    = alp2*(max(qkw(k),qkw_elb_min))/bv    &
-                     &  *( one + alp3*SQRT( vsc/(bv*elt) ) )
-              elb    = max(elb, elb_mf)
-              elb    = MIN(elb, zwk)
-              elf    = one * max(qkw(k), qkw_elb_min)/bv
-              elf    = max(elf, elb_mf)
-              elBLavg(k) = MAX(elBLavg(k), elb_mf)
-           ELSE
-              elb    = 1.0e10
-              elf    = elb
-           ENDIF
+          DO k = kts+1,kte
+             zwk    = zw(k)          !full-sigma levels
 
-           !   **  Length scale in the surface layer  **
-           IF ( rmol .GT. 0.0 ) THEN
-              els  = karman*zwk/(one+cns*MIN( zwk*rmol, zmax ))
-           ELSE
-              els  = karman*zwk*( one - alp4* zwk*rmol)**0.2
-           END IF
+             !   **  Length scale limited by the buoyancy effect  **
+             IF ( dtv(k) .GT. 0.0 ) THEN
+                bv  = max( sqrt( gtr*dtv(k) ), 0.001)
+                elb = alp2*(max(qkw(k),qkw_elb_min))/bv    &
+                    &  *( one + alp3*SQRT( vsc/(bv*elt) ) )
+                elb = MIN(elb, zwk)
+                elf = alp2*max(qkw(k),qkw_elb_min)/bv
+             ELSE
+                elb = 1.0e10
+                elf = elb
+             ENDIF
 
-           !   ** NOW BLEND THE MIXING LENGTH SCALES:
-           wt=half*TANH((zwk - (pblh2+h1))/h2) + half
+             !   **  Length scale in the surface layer  **
+             IF ( rmol .GT. 0.0 ) THEN
+                els  = karman*zwk/(one+cns*MIN( zwk*rmol, zmax ))
+             ELSE
+                els  = karman*zwk*( one - alp4* zwk*rmol)**0.2
+             END IF
 
-           !add blending to use BouLac mixing length in free atmos;
-           !defined relative to the PBLH (pblh) + transition layer (h1)
-           !el(k) = MIN(elb/( elb/elt+elb/els+one ),elf)
-           !try squared-blending - but take out elb (makes it underdiffusive)
-           !el(k) = SQRT( els**2/(1. + (els**2/elt**2) +(els**2/elb**2)))
-           el(k) = sqrt( els**2/(1. + (els**2/elt**2)))
-           el(k) = min(el(k), elb)
-           el(k) = min(el(k), elf)  !elf can be smaller than elb in upper pbl
-           if ((xland-1.5).GE.zero) then !hurricane tuning, over water only
-              el(k)=el(k)*wt_u1
-           endif
-           el(k) = el(k)*(1.-wt) + alp5*elBLavg(k)*wt
+             !   ** NOW BLEND THE MIXING LENGTH SCALES (harmonic):
+             wt=half*TANH((zwk - (pblh2+h1))/h2) + half
 
-           !if (el(k) > 1000.) then
-           !   print*,"big ML at k=",k," el=",el(k),"elb=",elb," elBL=",elBLavg(k), &
-           !   " elt=",elt," els=",els," N=",bv," qtke=",qtke(k), &
-           !   " pblh=",pblh2," zwk=",zwk," wt=",wt
-           !endif
+             el(k) = MIN(elb/( elb/elt+elb/els+one ),elf)
+             el(k) = el(k)*(1.-wt) + alp5*elBLmin(k)*wt
 
-        END DO
+          END DO
+
+        ELSE
+          !------------------------------------------------------------
+          ! V4.7.1 default mixing length (BouLac) formulation
+          !------------------------------------------------------------
+
+          !wt_u* are for hurricane tuning, meant to reduce diffusion in hurricanes
+          ugrid = sqrt(u1(kts)**2 + v1(kts)**2)
+          uonset= 20.
+          wt_u1 = one - 0.2*min(1.0, max(zero, ugrid - uonset)/50.0) !reduce to 0.8
+          wt_u2 = one - 0.4*min(1.0, max(zero, ugrid - uonset)/50.0) !reduce to 0.6
+          cns   = 3.5
+          alp1  = 0.23
+          alp2  = 0.3
+          alp3  = 2.5 * wt_u2 !taper off bouyancy enhancement in shear-driven pbls
+          alp4  = 5.0
+          alp5  = 0.3
+          alp6  = 50.
+
+          elt = 1.0e-5
+          vsc = 1.0e-5
+
+          !   **  Strictly, zwk*h(i,j) -> ( zwk*h(i,j)+z0 )  **
+          k   = kts+1
+          zwk = zw(k)
+          DO WHILE (zwk .LE. pblh2+h1)
+             dzk = half*( dz(k)+dz(k-1) )
+             qdz = min(max( qkw(k)-qmin, 0.01 ), 30.0)*dzk
+             elt = elt +qdz*zwk
+             vsc = vsc +qdz
+             k   = k+1
+             zwk = zw(k)
+          END DO
+
+          if ((xland-1.5).GE.zero) then !hurricane tuning, over water only
+             elt_max=350.+100.*min(one, max(zero, ugrid - 50.0)/25.0)
+          else
+             elt_max=400.
+          endif
+          elt = MIN( MAX( alp1*elt/vsc, 8.), elt_max)
+          !avoid use of buoyancy flux functions which are ill-defined at the surface
+          !vflx = ( vt(kts)+one )*flt + ( vq(kts)+tv0 )*flq
+          vflx= fltv
+          vsc = ( gtr*elt*MAX( vflx, 0.0 ) )**onethird
+
+          !   **  Strictly, el(i,j,1) is not zero.  **
+          el(kts) = 0.0
+          zwk1    = zw(kts+1)         !full-sigma levels
+
+          ! COMPUTE BouLac mixing length
+          CALL boulac_length(kts,kte,zw,dz,qtke,thetaw,elBLmin,elBLavg)
+
+          DO k = kts+1,kte
+             zwk    = zw(k)          !full-sigma levels
+             qkw_mf = max(edmf_a1(k-1)*edmf_w1(k-1),                &
+                    & abs(edmf_a_dd1(k-1)*edmf_w_dd1(k-1)))
+
+             !   **  Length scale limited by the buoyancy effect  **
+             IF ( dtv(k) .GT. 0.0 ) THEN
+                bv     = max( sqrt( gtr*dtv(k) ), 0.001)
+                elb_mf = alp6*qkw_mf/bv
+                elb_mf = elb_mf / (1. + (elb_mf/100.))
+                elb    = alp2*(max(qkw(k),qkw_elb_min))/bv    &
+                       &  *( one + alp3*SQRT( vsc/(bv*elt) ) )
+                elb    = max(elb, elb_mf)
+                elb    = MIN(elb, zwk)
+                elf    = one * max(qkw(k), qkw_elb_min)/bv
+                elf    = max(elf, elb_mf)
+                elBLavg(k) = MAX(elBLavg(k), elb_mf)
+             ELSE
+                elb    = 1.0e10
+                elf    = elb
+             ENDIF
+
+             !   **  Length scale in the surface layer  **
+             IF ( rmol .GT. 0.0 ) THEN
+                els  = karman*zwk/(one+cns*MIN( zwk*rmol, zmax ))
+             ELSE
+                els  = karman*zwk*( one - alp4* zwk*rmol)**0.2
+             END IF
+
+             !   ** NOW BLEND THE MIXING LENGTH SCALES (squared):
+             wt=half*TANH((zwk - (pblh2+h1))/h2) + half
+
+             !add blending to use BouLac mixing length in free atmos;
+             !defined relative to the PBLH (pblh) + transition layer (h1)
+             !el(k) = MIN(elb/( elb/elt+elb/els+one ),elf)
+             !try squared-blending - but take out elb (makes it underdiffusive)
+             !el(k) = SQRT( els**2/(1. + (els**2/elt**2) +(els**2/elb**2)))
+             el(k) = sqrt( els**2/(1. + (els**2/elt**2)))
+             el(k) = min(el(k), elb)
+             el(k) = min(el(k), elf)  !elf can be smaller than elb in upper pbl
+             if ((xland-1.5).GE.zero) then !hurricane tuning, over water only
+                el(k)=el(k)*wt_u1
+             endif
+             el(k) = el(k)*(1.-wt) + alp5*elBLavg(k)*wt
+
+             !if (el(k) > 1000.) then
+             !   print*,"big ML at k=",k," el=",el(k),"elb=",elb," elBL=",elBLavg(k), &
+             !   " elt=",elt," els=",els," N=",bv," qtke=",qtke(k), &
+             !   " pblh=",pblh2," zwk=",zwk," wt=",wt
+             !endif
+
+          END DO
+
+        END IF
 
      CASE (2) !Local (mostly) mixing length formulation
 
@@ -2402,6 +2491,7 @@ CONTAINS
     &            tke_budget,                                  &
     &            Psig_bl,Psig_shcu,cldfra_bl1,                &
     &            bl_mynn_mixlength,                           &
+    &            bl_mynn_version,                             &
     &            edmf_w1,edmf_a1,                             &
     &            edmf_w_dd1,edmf_a_dd1,                       &
     &            TKEprod_dn,TKEprod_up,                       &
@@ -2417,6 +2507,7 @@ CONTAINS
 #endif
 
     integer, intent(in)               :: bl_mynn_mixlength,tke_budget
+    integer, intent(in)               :: bl_mynn_version
     real(kind_phys), intent(in)       :: closure
     real(kind_phys), dimension(kts:kte),   intent(in) :: dz
     real(kind_phys), dimension(kts:kte+1), intent(in) :: zw
@@ -2490,6 +2581,7 @@ CONTAINS
     &            pblh,theta,                    &
     &            qkw,Psig_bl,cldfra_bl1,        &
     &            bl_mynn_mixlength,             &
+    &            bl_mynn_version,               &
     &            edmf_w1,edmf_a1,               &
     &            edmf_w_dd1,edmf_a_dd1          )
 !
@@ -3386,6 +3478,7 @@ CONTAINS
     &            p,exner,                  &
     &            tsq, qsq, cov,            &
     &            Sh, el, bl_mynn_cloudpdf, &
+    &            bl_mynn_version,          &
     &            qc_bl1, qi_bl1,           &
     &            cldfra_bl1,               &
     &            PBLH1,HFX1,               &
@@ -3394,7 +3487,7 @@ CONTAINS
 
 !-------------------------------------------------------------------
 
-    integer, intent(in)   :: kts,kte, bl_mynn_cloudpdf
+    integer, intent(in)   :: kts,kte, bl_mynn_cloudpdf, bl_mynn_version
 
 #ifdef HARDCODE_VERTICAL
 # define kts 1
@@ -3691,6 +3784,12 @@ CONTAINS
            !exp1
            !cldfra_bl1(k) = max(zero, min(one, half+0.36*atan(1.65*q1k)))
 
+           IF ( bl_mynn_version == 1 ) THEN
+           !CB02 original cloud fraction, Eq. 7 in Chaboureau and Bechtold (2002)
+           cldfra_bl1(k) = max(zero, min(one, half + 0.36*atan(1.55*q1k)))
+           
+           ELSE
+
            !For clouds within the pbl, force higher saturation to make clouds
            wt2           = min(one, max(zero, (zagl - (pblh1-100.))/200.)) !0 in pbl, 1 aloft
 
@@ -3704,6 +3803,8 @@ CONTAINS
            cldfra_rh     = zero !cldfra_rh0*(one-wt2) + cldfra_rh1*wt2
 
            cldfra_bl1(k) = max(cldfra_qsq, cldfra_rh)
+           
+           ENDIF
            
            !Specify hydrometeors (grid mean = in-cloud * cloud fraction)
            !allow minimum sgmq (lower limit of mixing ratios) to vary with z.

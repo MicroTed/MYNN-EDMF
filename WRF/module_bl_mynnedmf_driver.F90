@@ -103,7 +103,8 @@
                   sm3d              , spp_pbl           , pattern_spp_pbl    , icloud_bl          , &
                   bl_mynn_tkeadvect , tke_budget        , bl_mynn_cloudpdf   , bl_mynn_mixlength  , &
                   bl_mynn_closure   , bl_mynn_edmf      , bl_mynn_edmf_mom   , bl_mynn_edmf_tke   , &
-                  bl_mynn_output    , bl_mynn_mixscalars, bl_mynn_cloudmix   , bl_mynn_mixqt        &
+                  bl_mynn_output    , bl_mynn_mixscalars, bl_mynn_cloudmix   , bl_mynn_mixqt      , &
+                  bl_mynn_version                                                                   &
 #if(WRF_CHEM == 1)
                   ,mix_chem         , chem3d            , vd3d               , nchem              , &
                   kdvel             , ndvel             , num_vert_mix                              &
@@ -158,6 +159,8 @@
  real(kind_phys), intent(in) ::                         &
          bl_mynn_closure
 
+ integer, intent(in), optional :: bl_mynn_version
+ 
  logical,intent(in):: &
     flag_qc,               &     ! if true,the physics package includes the cloud liquid water mixing ratio.
     flag_qi,               &     ! if true,the physics package includes the cloud ice mixing ratio.
@@ -168,7 +171,7 @@
     flag_qnwfa,            &     ! if true,the physics package includes the "water-friendly" aerosol number concentration.
     flag_qnbca                   ! if true,the physics package includes the number concentration of black carbon.
  logical, parameter :: flag_ozone = .false.
-
+ integer :: bl_mynn_version_tmp = 0
 !MYNN-1D
  REAL(kind_phys),    intent(in) :: delt, dxc
  LOGICAL, intent(in) :: restart
@@ -272,6 +275,12 @@
  jtf=MIN0(JTE,JDE-1)
  itf=MIN0(ITE,IDE-1)
 
+ IF ( present( bl_mynn_version ) ) THEN
+ ! a value of 1 switches setting to give results more similar to WoFS-WRF 3.9
+   bl_mynn_version_tmp = bl_mynn_version
+ ELSE
+   bl_mynn_version_tmp = 0
+ ENDIF
  !For now, initialized bogus array
  ozone            =0.0
  rO3blten         =0.0
@@ -565,6 +574,7 @@
             tke_budget         = tke_budget           , &
             bl_mynn_cloudpdf   = bl_mynn_cloudpdf     , &
             bl_mynn_mixlength  = bl_mynn_mixlength    , &
+            bl_mynn_version    = bl_mynn_version_tmp  , &
             closure            = bl_mynn_closure      , &
             bl_mynn_edmf       = bl_mynn_edmf         , &
             bl_mynn_edmf_mom   = bl_mynn_edmf_mom     , &
