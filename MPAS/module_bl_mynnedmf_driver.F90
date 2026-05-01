@@ -50,7 +50,7 @@
                   bl_mynn_dheat_opt , bl_mynn_edmf      , bl_mynn_edmf_dd    , bl_mynn_edmf_mom   , &
                   bl_mynn_edmf_tke  , bl_mynn_output    , bl_mynn_mixscalars , bl_mynn_mixaerosols, &
                   bl_mynn_mixnumcon , bl_mynn_cloudmix  , bl_mynn_mixqt      , bl_mynn_ess        , &
-                  errmsg            , errflg                                                        &
+                  bl_mynn_version   , errmsg            , errflg                                    &
                  ,mix_chem, nchem, ndvel, chem3d, settle3d, vd3d, enh_mix, frp_mean, emis_ant_no    &
                )
 
@@ -100,6 +100,8 @@
     bl_mynn_ess,        &!
     bl_mynn_tkebudget    !
  
+ integer, intent(in), optional :: bl_mynn_version
+
  integer,intent(in):: &
     initflag,           &!
     icloud_bl,          &!
@@ -293,12 +295,21 @@
  real(kind=kind_phys),dimension(kts:kte):: &
     sqv1,sqc1,sqi1,sqs1
 
+ integer :: bl_mynn_version_tmp = 0
+
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write(' ')
 !call mpas_log_write('--- enter subroutine mynnedmf_driver:')
 
  errmsg = " "
  errflg = 0
+
+ IF ( present( bl_mynn_version ) ) THEN
+ ! a value of 1 switches setting to give results more similar to WoFS-WRF 3.9
+   bl_mynn_version_tmp = bl_mynn_version
+ ELSE
+   bl_mynn_version_tmp = 0
+ ENDIF
 
  do j = jts,jte
  do i = its,ite
@@ -519,6 +530,7 @@
             bl_mynn_cloudmix   = bl_mynn_cloudmix     , &
             bl_mynn_mixqt      = bl_mynn_mixqt        , &
             bl_mynn_ess        = bl_mynn_ess          , &
+            bl_mynn_version    = bl_mynn_version_tmp  , &
             icloud_bl          = icloud_bl            , &
             spp_pbl            = spp_pbl              , &
             kts = kts , kte = kte , errmsg = errmsg , errflg = errflg )
