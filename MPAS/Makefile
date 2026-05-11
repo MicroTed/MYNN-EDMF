@@ -29,7 +29,7 @@ clean:
 	@# This removes them during the clean process
 	$(RM) *.i
 
-.F90.o:
+%.o %.mod: %.F90
 ifeq "$(GEN_F90)" "true"
 	$(FC) $(FFLAGS) -c $*.f90 $(FCINCLUDES) -I../.. -I../../physics_wrf -I../../physics_mmm -I../../../../framework -I../../../../external/esmf_time_f90
 else
